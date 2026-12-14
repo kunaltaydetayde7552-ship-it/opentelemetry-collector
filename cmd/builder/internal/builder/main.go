@@ -106,6 +106,29 @@ func Generate(cfg *Config) error {
 func generateWithDeps(cfg *Config, deps builderDeps) error {
 	if cfg.SkipGenerate {
 		cfg.Logger.Info("Skipping generating source codes.")
+		if cfg.SkipGetModules {
+			return nil
+		}
+
+		// GetModules expects go.mod to exist even when source generation is
+		// skipped. Generate only that file so --skip-generate can still be
+		// combined with module retrieval.
+		if _, err := os.Stat(cfg.Distribution.OutputPath); os.IsNotExist(err) {
+			if err = os.Mkdir(cfg.Distribution.OutputPath, 0o750); err != nil {
+				return fmt.Errorf("failed to create output path: %w", err)
+			}
+		} else if err != nil {
+			return fmt.Errorf("failed to create output path: %w", err)
+		}
+
+		root, err := os.OpenRoot(cfg.Distribution.OutputPath)
+		if err != nil {
+			return fmt.Errorf("failed to open output path: %w", err)
+		}
+		defer root.Close()
+		if err := processAndWrite(root, goModTemplate, goModTemplate.Name(), cfg); err != nil {
+			return fmt.Errorf("failed to generate source file %q: %w", goModTemplate.Name(), err)
+		}
 		return nil
 	}
 

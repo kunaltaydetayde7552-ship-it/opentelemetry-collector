@@ -349,6 +349,7 @@ func TestSkipGenerate(t *testing.T) {
 	cfg := newInitializedConfig(t)
 	cfg.Distribution.OutputPath = t.TempDir()
 	cfg.SkipGenerate = true
+	cfg.SkipGetModules = true
 	err := Generate(cfg)
 	require.NoError(t, err)
 	outputFile, err := os.Open(cfg.Distribution.OutputPath)
@@ -358,6 +359,18 @@ func TestSkipGenerate(t *testing.T) {
 	require.NoError(t, err)
 	_, err = outputFile.Readdirnames(1)
 	require.ErrorIs(t, err, io.EOF, "skip generate should leave output directory empty")
+}
+
+func TestSkipGenerateWritesGoModForModuleRetrieval(t *testing.T) {
+	cfg := newInitializedConfig(t)
+	cfg.Distribution.OutputPath = t.TempDir()
+	cfg.SkipGenerate = true
+
+	require.NoError(t, Generate(cfg))
+	_, err := os.Stat(filepath.Join(cfg.Distribution.OutputPath, "go.mod"))
+	require.NoError(t, err, "go.mod should be generated when module retrieval is enabled")
+	_, err = os.Stat(filepath.Join(cfg.Distribution.OutputPath, "main.go"))
+	require.ErrorIs(t, err, os.ErrNotExist, "source files should not be generated when skip-generate is enabled")
 }
 
 func TestSkipGetModules(t *testing.T) {
